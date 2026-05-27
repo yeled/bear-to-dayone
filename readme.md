@@ -18,9 +18,13 @@ This tool helps you export your Bear notes—including images—into a Day One-c
 
 2. **Run the export script:**
    ```sh
-   node export-bear-to-dayone.js /path/to/output-dir
+   npm exec bear-to-dayone /tmp/foo/
    ```
-   - This will create `/path/to/output-dir/Journal.json` and `/path/to/output-dir/photos/` with all images.
+   - This will create `/tmp/foo/Journal.json` and `/tmp/foo/photos/` with all images.
+   - To export only notes modified in the past N days, pass `--days N`:
+     ```sh
+     npm exec bear-to-dayone /tmp/foo/ -- --days 30
+     ```
 
 3. **Import into Day One:**
    - In Day One, use the "Import" feature and select the `Journal.json` file. Make sure the `photos` folder is in the same directory.

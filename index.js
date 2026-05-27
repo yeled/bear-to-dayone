@@ -13,9 +13,26 @@ const BEAR_IMAGES = untildify(
   '~/Library/Group Containers/9K33E3U3T4.net.shinyfrog.bear/Application Data/Local Files/Note Images/'
 );
 
-const [,, outputDirectory] = process.argv;
+const args = process.argv.slice(2);
+let days = null;
+const positional = [];
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === '--days') {
+    days = parseInt(args[++i], 10);
+  } else if (arg.startsWith('--days=')) {
+    days = parseInt(arg.slice('--days='.length), 10);
+  } else {
+    positional.push(arg);
+  }
+}
+const outputDirectory = positional[0];
 if (!outputDirectory) {
-  process.stderr.write('You must provide an output directory\n');
+  process.stderr.write('Usage: bear-to-dayone <output-dir> [--days N]\n');
+  process.exit(1);
+}
+if (days !== null && (!Number.isFinite(days) || days <= 0)) {
+  process.stderr.write('--days must be a positive integer\n');
   process.exit(1);
 }
 
@@ -35,7 +52,7 @@ function ensureDirSync(dir) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 
-main(untildify(outputDirectory))
+main(untildify(outputDirectory), days)
   .then(count => {
     console.log(`Exported ${count} notes to Day One JSON.`);
   })
@@ -45,11 +62,17 @@ main(untildify(outputDirectory))
     });
   });
 
-async function main(outputDirectory) {
+async function main(outputDirectory, days) {
   ensureDirSync(outputDirectory);
   const photosDir = path.join(outputDirectory, 'photos');
   ensureDirSync(photosDir);
   const db = new Database(BEAR_DB, { readonly: true });
+
+  // Bear stores dates as seconds since 2001-01-01 UTC.
+  const MAC_EPOCH_SECONDS = 978307200;
+  const modifiedSinceBearTime = days === null
+    ? null
+    : (Date.now() / 1000) - (days * 86400) - MAC_EPOCH_SECONDS;
 
   // Map Z_PK to ZUNIQUEIDENTIFIER for notes
   const noteIdToUUID = {};
@@ -67,11 +90,17 @@ async function main(outputDirectory) {
   });
 
   // Get all notes
-  const notes = db.prepare(`
-    SELECT Z_PK, ZTITLE, ZTEXT, ZUNIQUEIDENTIFIER, ZCREATIONDATE, ZMODIFICATIONDATE, ZPINNED
-    FROM ZSFNOTE
-    WHERE ZTRASHED = 0
-  `).all();
+  const notes = modifiedSinceBearTime === null
+    ? db.prepare(`
+        SELECT Z_PK, ZTITLE, ZTEXT, ZUNIQUEIDENTIFIER, ZCREATIONDATE, ZMODIFICATIONDATE, ZPINNED
+        FROM ZSFNOTE
+        WHERE ZTRASHED = 0
+      `).all()
+    : db.prepare(`
+        SELECT Z_PK, ZTITLE, ZTEXT, ZUNIQUEIDENTIFIER, ZCREATIONDATE, ZMODIFICATIONDATE, ZPINNED
+        FROM ZSFNOTE
+        WHERE ZTRASHED = 0 AND ZMODIFICATIONDATE >= ?
+      `).all(modifiedSinceBearTime);
 
   const entries = [];
   for (const note of notes) {
