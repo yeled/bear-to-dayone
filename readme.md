@@ -25,6 +25,11 @@ This tool helps you export your Bear notes—including images—into a Day One-c
      ```sh
      npm exec bear-to-dayone /tmp/foo/ -- --days 30
      ```
+   - To export only notes with a given Bear tag (including subtags), pass `--tag NAME`:
+     ```sh
+     npm exec bear-to-dayone /tmp/foo/ -- --tag journal/2025
+     ```
+   - Flags can be combined, e.g. `--tag home --days 365`.
 
 3. **Import into Day One:**
    - In Day One, use the "Import" feature and select the `Journal.json` file. Make sure the `photos` folder is in the same directory.
